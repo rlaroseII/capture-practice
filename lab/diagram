@@ -1,0 +1,6 @@
+#!/bin/sh
+# lab/diagram: the lesson's lab as netsim draws it, its links coloured by
+# state (green up, red down). cnotes shows it with M, and runs it again
+# every two seconds while it is up.
+command -v netsim >/dev/null 2>&1 || { echo "lab/diagram: netsim is not installed: run lab/up" >&2; exit 2; }
+exec netsim diagram --color

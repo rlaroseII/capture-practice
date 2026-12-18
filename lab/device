@@ -1,0 +1,52 @@
+#!/bin/sh
+# lab/device console|check|run DEVICE: how cnotes reaches the lab.
+#   DEVICE is one of the lab's routers, switches and PCs, or LAB: a shell
+#   in this folder, where `netsim capture` runs (the lessons' captures).
+#   console  the device's console (LAB: a shell), in this terminal
+#   check    a step's check (a shell script, on stdin), here; in it,
+#            `cap DEV IF [-Y FILTER]` shows a capture, `caps` lists them,
+#            `ios 'show ...'` runs show commands on DEVICE, `on DEV 'cmd'`
+#            on another
+#   run      a solution, on stdin: IOS lines typed into DEVICE in
+#            privileged mode (fails if IOS rejects one); for LAB, shell
+#            lines run in this folder
+set -u
+here=$(cd "$(dirname "$0")/.." && pwd)
+what=${1:-}
+dev=${2:-}
+case "$dev" in
+    ''|*[!A-Za-z0-9_-]*) echo "lab/device: no device '$dev'" >&2; exit 2 ;;
+esac
+command -v netsim >/dev/null 2>&1 || { echo "lab/device: netsim is not installed: run lab/up" >&2; exit 2; }
+case "$what" in
+    console)
+        if [ "$dev" = LAB ]; then
+            cd "$here" || exit 2
+            printf '%s\n' "The lab's shell, in $here:" \
+                "  netsim capture start PC1 eth0       capture on a port (-f \"port 53\": only that)" \
+                "  netsim exec PC1 \"ping 10.2.2.100\"   a command on a device; netsim console PC1 for its prompt" \
+                "  netsim capture show [-V] [-Y dns]   read it; save FILE.pcap for Wireshark" \
+                "exit (or Ctrl-D) closes it."
+            exec "${SHELL:-/bin/sh}" -i
+        fi
+        exec netsim console "$dev" ;;
+    run)
+        if [ "$dev" = LAB ]; then
+            cd "$here" || exit 2
+            exec sh -es
+        fi
+        exec netsim exec -e "$dev" ;;
+    check)
+        cd "$here" || exit 2
+        {
+            printf 'CNOTES_HOST=%s\n' "$dev"
+            cat <<'DEFS'
+ios() { netsim exec "$CNOTES_HOST" "$@"; }
+on() { d=$1; shift; netsim exec "$d" "$@"; }
+cap() { netsim capture show "$@"; }
+caps() { netsim capture list; }
+DEFS
+            cat
+        } | exec sh -s ;;
+    *) echo "usage: lab/device console|check|run DEVICE" >&2; exit 2 ;;
+esac

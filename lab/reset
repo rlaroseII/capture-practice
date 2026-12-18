@@ -1,0 +1,11 @@
+#!/bin/sh
+# lab/reset NAME: cnotes runs this before a lesson (lab: NAME in its
+# frontmatter). It loads labs/NAME.lab into netsim, starting it if it is not
+# running: every device back to the state that file describes. A second.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+name=${1:-}
+case "$name" in ''|*[!a-z0-9-]*) echo "lab/reset: no lab '$name'" >&2; exit 2 ;; esac
+[ -f "$here/labs/$name.lab" ] || { echo "lab/reset: no labs/$name.lab" >&2; exit 2; }
+command -v netsim >/dev/null 2>&1 || { echo "lab/reset: netsim is not installed: run lab/up" >&2; exit 1; }
+netsim start "$here/labs/$name.lab"

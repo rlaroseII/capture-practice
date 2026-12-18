@@ -1,0 +1,36 @@
+# The LAN's DHCP server is R1; someone has plugged a router of their own into SW1's Fa0/5, and it serves DHCP too.
+lab rogue
+device R1 router at 4 0
+device ROGUE router at 30 0
+device SW1 switch at 16 8
+device PC1 pc at 4 16 dhcp
+device PC2 pc at 28 16 os linux dhcp
+link R1 Gi0/1 SW1 Gi0/1
+link ROGUE Gi0/1 SW1 Fa0/5
+link SW1 Fa0/1 PC1 eth0
+link SW1 Fa0/2 PC2 eth0
+config R1
+hostname R1
+ip dhcp excluded-address 192.168.1.1 192.168.1.99
+ip dhcp pool LAN
+ network 192.168.1.0 255.255.255.0
+ default-router 192.168.1.1
+interface GigabitEthernet0/1
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+end
+config ROGUE
+hostname ROGUE
+ip dhcp pool EVIL
+ network 172.16.66.0 255.255.255.0
+ default-router 172.16.66.1
+interface GigabitEthernet0/1
+ ip address 172.16.66.1 255.255.255.0
+ no shutdown
+end
+config SW1
+hostname SW1
+interface range FastEthernet0/1 - 2
+ switchport mode access
+ spanning-tree portfast
+end

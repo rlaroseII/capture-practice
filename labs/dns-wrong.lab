@@ -1,0 +1,42 @@
+# PC1's names do not resolve: its DNS server is set to an address nothing answers on.
+lab dns-wrong
+device R1 router at 14 0
+device R2 router at 40 0
+device SW1 switch at 13 8
+device PC1 pc at 2 16 ip 192.168.1.10/24 gw 192.168.1.1 dns 10.2.2.53
+device PC2 pc at 24 16 os linux ip 192.168.1.20/24 gw 192.168.1.1 dns 10.2.2.100
+device SRV1 pc at 54 8 os linux ip 10.2.2.100/24 gw 10.2.2.1 serve dns,http,https
+link R1 Gi0/0 R2 Gi0/0
+link R1 Gi0/1 SW1 Gi0/1
+link SW1 Fa0/1 PC1 eth0
+link SW1 Fa0/2 PC2 eth0
+link R2 Gi0/1 SRV1 eth0
+config R1
+hostname R1
+interface GigabitEthernet0/0
+ ip address 10.0.12.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+ip route 0.0.0.0 0.0.0.0 10.0.12.2
+end
+config R2
+hostname R2
+interface GigabitEthernet0/0
+ ip address 10.0.12.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ ip address 10.2.2.1 255.255.255.0
+ no shutdown
+ip route 192.168.1.0 255.255.255.0 10.0.12.1
+end
+config SW1
+hostname SW1
+interface range FastEthernet0/1 - 2
+ switchport mode access
+ spanning-tree portfast
+end
+record www.example.com CNAME web.example.com
+record web.example.com A 10.2.2.100
+record example.com MX 10 mail.example.com

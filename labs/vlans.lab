@@ -1,0 +1,38 @@
+# A router on a stick for VLANs 10 and 20; SW1's trunk to R1 carries only VLAN 10.
+lab vlans
+device R1 router at 21 0
+device SW1 switch at 20 8
+device PC1 pc at 6 16 ip 192.168.10.10/24 gw 192.168.10.1
+device PC2 pc at 34 16 os linux ip 192.168.20.20/24 gw 192.168.20.1
+link R1 Gi0/0 SW1 Gi0/1
+link SW1 Fa0/1 PC1 eth0
+link SW1 Fa0/2 PC2 eth0
+config R1
+hostname R1
+interface GigabitEthernet0/0
+ no shutdown
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+end
+config SW1
+hostname SW1
+vlan 10
+ name USERS
+vlan 20
+ name VOICE
+interface FastEthernet0/1
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+interface FastEthernet0/2
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk allowed vlan 10
+end

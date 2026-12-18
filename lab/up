@@ -1,0 +1,35 @@
+#!/bin/sh
+# lab/up: makes sure netsim is installed (it is the whole lab: no VMs, no
+# images). Without it, it builds netsim from its source and installs it in
+# ~/.local/bin. Then it starts netsim with the first lesson's lab, and says
+# if the netsim it found is too old for this course.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+if ! command -v netsim >/dev/null 2>&1; then
+    src=${NETSIM_SRC:-$HOME/.local/src/netsim}
+    for t in cc make git; do
+        command -v "$t" >/dev/null 2>&1 || { echo "lab/up: $t is needed to build netsim (sudo dnf install gcc make git)" >&2; exit 1; }
+    done
+    if [ ! -d "$src/.git" ]; then
+        mkdir -p "$(dirname "$src")"
+        git clone https://github.com/rlaroseII/netsim "$src"
+    else
+        git -C "$src" pull --ff-only
+    fi
+    make -C "$src"
+    make -C "$src" install PREFIX="$HOME/.local"
+    case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *)
+        echo "lab/up: add ~/.local/bin to your PATH (it is where netsim went)" >&2 ;;
+    esac
+    PATH=$HOME/.local/bin:$PATH
+fi
+echo "netsim: $(command -v netsim)"
+netsim start "$here/labs/basics.lab"
+if ! netsim capture help 2>&1 | grep -q -- '-f FILTER'; then
+    echo "lab/up: this netsim is too old for this course (no capture filters):" >&2
+    src=${NETSIM_SRC:-$HOME/.local/src/netsim}
+    echo "  cd $src && git pull && make && make install PREFIX=\$HOME/.local && netsim stop" >&2
+    echo "  (or remove $(command -v netsim) and run lab/up again: it builds the latest)" >&2
+    exit 1
+fi
+netsim status
