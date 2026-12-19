@@ -22,11 +22,16 @@ case "$what" in
     console)
         if [ "$dev" = LAB ]; then
             cd "$here" || exit 2
-            printf '%s\n' "The lab's shell, in $here:" \
-                "  netsim capture start PC1 eth0       capture on a port (-f \"port 53\": only that)" \
-                "  netsim exec PC1 \"ping 10.2.2.100\"   a command on a device; netsim console PC1 for its prompt" \
-                "  netsim capture show [-V] [-Y dns]   read it; save FILE.pcap for Wireshark" \
-                "exit (or Ctrl-D) closes it."
+            printf '%s\n' "The lab's shell, in $here" \
+                "" \
+                "  netsim capture start PC1 eth0" \
+                "      capture on a port (-f \"port 53\": keep only that)" \
+                "  netsim exec PC1 \"ping 10.2.2.100\"" \
+                "      a command on a device (netsim console PC1: its prompt)" \
+                "  netsim capture show       read it (-V, -Y dns)" \
+                "  netsim capture save captures/x.pcap" \
+                "" \
+                "exit (or Ctrl-D) closes this shell."
             exec "${SHELL:-/bin/sh}" -i
         fi
         exec netsim console "$dev" ;;

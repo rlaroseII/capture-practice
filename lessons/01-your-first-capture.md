@@ -14,6 +14,10 @@ network you capture with **tcpdump** (on a Linux host or a firewall), with
 `netsim capture` does the same on any port of any device, and shows what
 it kept the way Wireshark's text version, **tshark**, prints it.
 
+```setup
+rm -f captures/first.pcap
+```
+
 `$` opens the lab's shell beside this note: the lessons' captures start
 there. `netsim exec PC1 "ping 10.2.2.100"` runs a command on a device
 without leaving it; `netsim console PC1` gives you its prompt (`Ctrl-]`
@@ -61,7 +65,7 @@ comes back).
 > and port: `netsim capture show SRV1 eth0`.
 
 ## Start a capture on PC1's port
-In the lab's shell (`$`), start a capture on PC1's eth0. Check it yourself: `netsim capture list` shows `PC1 eth0` running.
+Press `$` in cnotes to open the lab's shell beside the notes (the pane that says "The lab's shell"), and type there: `netsim capture start PC1 eth0`. Check it yourself: `netsim capture list` shows `PC1 eth0` running.
 
 > A capture on a PC's port sees what the PC sends and what is sent to it,
 > plus broadcasts and multicasts from its neighbours. On a switch port
