@@ -1,7 +1,7 @@
 ---
 title: A routing loop
 section: Troubleshooting
-learn: time exceeded from a router, the same packet crossing a link again and again with its TTL falling, and fixing a default route
+learn: time exceeded from a router in tcpdump -v, the same packet crossing a link again and again with its TTL falling (Embedded Packet Capture), and fixing a default route
 lab: loop
 host: LAB
 ---
@@ -10,7 +10,8 @@ host: LAB
 From the LAN, `ping 8.8.8.8` fails with "Time to live exceeded". R1
 sends everything it does not know to R2, and R2 sends everything it does
 not know back to R1. A packet bounces between them until its TTL runs
-out. A capture shows it happening.
+out. tcpdump on a client shows the symptom, and a capture on the link
+between the two routers shows it happening.
 
 ```
               +----+Gi0/0          Gi0/0+----+Gi0/2          Gi0/0+-----+
@@ -53,57 +54,62 @@ out. A capture shows it happening.
 > | traceroute's hops repeating: A, B, A, B | the two routers in it |
 
 ## Time exceeded
-Capture ICMP on PC2's port, and on PC2 `ping -c 3 8.8.8.8`. Check it yourself: the replies are `Time-to-live exceeded` from a router (10.0.12.1 or 10.0.12.2), not echo replies from 8.8.8.8.
+On PC2 (`netsim console PC2`): `sudo tcpdump -i eth0 -nn -v -w loop.pcap icmp &`, then `ping -c 3 8.8.8.8`, then `kill %1`. Check it yourself: `tcpdump -nn -v -r loop.pcap` has, for each request, `ICMP time exceeded in-transit` from a router (10.0.12.1 or 10.0.12.2), not an echo reply from 8.8.8.8.
+
+> `-v` shows each packet's TTL: PC2's requests leave with `ttl 64`; the
+> time exceeded comes from R2, `ttl 254` (IOS's 255, less R1). The packet
+> it reports on is inside it: `tshark -r loop.pcap -V` shows the original
+> header, with TTL 1 on arrival.
 
 ```hint
-netsim capture start PC2 eth0 -f icmp, then netsim exec PC2 "ping -c 3 8.8.8.8".
+On PC2: sudo tcpdump -i eth0 -nn -v -w loop.pcap icmp &, ping -c 3 8.8.8.8, kill %1.
 ```
 
 ```check
-# why: PC2's capture should hold time exceeded from a router
-cap PC2 eth0 | grep -q '10.0.12.[12] → 192.168.1.20 .*Time-to-live exceeded'
+# why: PC2's loop.pcap should hold time exceeded from a router (stop the capture with kill %1 first)
+on PC2 'tcpdump -nn -r loop.pcap' | grep -q '10.0.12.[12] > 192.168.1.20: ICMP time exceeded in-transit'
 ```
 
 ```solution
-netsim capture start PC2 eth0 -f icmp
-netsim exec PC2 "ping -c 3 8.8.8.8"
+netsim exec PC2 "sudo tcpdump -i eth0 -nn -v -w loop.pcap icmp &" "ping -c 3 8.8.8.8" "kill %1"
 ```
 
 ## The loop on the wire
-Capture ICMP on R1's Gi0/0 (the link to R2) and ping once more from PC2. Check it yourself: the one echo request crosses the link dozens of times, its `ttl` one lower each time it comes back to R1.
+Log out of PC2, and capture on R1's Gi0/0, the link to R2: `netsim console R1`, `enable`, `monitor capture LOOP interface g0/0 both`, `monitor capture LOOP match any`, `monitor capture LOOP start`. From the lab's shell, `netsim exec PC2 "ping -c 1 8.8.8.8"`. Check it yourself: `show monitor capture LOOP buffer brief` on R1 has the one echo request crossing the link dozens of times.
 
-> `netsim capture show R1 Gi0/0 -Y "ip.ttl==2"` shows the last laps. On a
-> real link a loop like this also fills the link: every packet for an
-> unknown destination crosses it about 60 times. `traceroute -n 8.8.8.8` on PC2
-> shows the two routers taking turns.
+> `show monitor capture LOOP buffer display-filter "ip.ttl==2"` shows the
+> last laps, `detailed` each lap's TTL. On a real link a loop like this
+> also fills the link: every packet for an unknown destination crosses it
+> about 60 times. `traceroute -n 8.8.8.8` on PC2 shows the two routers
+> taking turns.
 
 ```hint
-netsim capture start R1 Gi0/0 -f icmp, then netsim exec PC2 "ping -c 1 8.8.8.8".
+On R1: enable, monitor capture LOOP interface g0/0 both, monitor capture LOOP match any, monitor capture LOOP start. Then netsim exec PC2 "ping -c 1 8.8.8.8".
 ```
 
 ```check
-# why: R1 Gi0/0's capture should hold the same request many times
-[ "$(cap R1 Gi0/0 -Y icmp | grep -c 'Echo (ping) request')" -ge 20 ]
+# why: R1's capture on Gi0/0 should hold the same request many times
+[ "$(on R1 'show monitor capture LOOP buffer display-filter "icmp"' | grep -c 'Echo (ping) request')" -ge 20 ]
 ```
 
 ```solution
-netsim capture start R1 Gi0/0 -f icmp
+netsim exec R1 "monitor capture LOOP interface GigabitEthernet0/0 both" "monitor capture LOOP match any" "monitor capture LOOP start"
 netsim exec PC2 "ping -c 1 8.8.8.8"
 ```
 
 ## Point R2 at the ISP
-Replace R2's default route: `no ip route 0.0.0.0 0.0.0.0 10.0.12.1`, then `ip route 0.0.0.0 0.0.0.0 203.0.113.1`. Ping 8.8.8.8 from PC2 again. Check it yourself: PC2's capture has echo replies from 8.8.8.8, `ttl=253` (ISP's 255, less R2 and R1).
+Replace R2's default route: `no ip route 0.0.0.0 0.0.0.0 10.0.12.1`, then `ip route 0.0.0.0 0.0.0.0 203.0.113.1`. On PC2, capture into `fixed.pcap` and ping 8.8.8.8 again. Check it yourself: `tcpdump -nn -v -r fixed.pcap` has echo replies from 8.8.8.8 with `ttl 253` (ISP's 255, less R2 and R1).
 
 ```hint
-On R2: configure terminal, no ip route 0.0.0.0 0.0.0.0 10.0.12.1, ip route 0.0.0.0 0.0.0.0 203.0.113.1, end.
+On R2: enable, configure terminal, no ip route 0.0.0.0 0.0.0.0 10.0.12.1, ip route 0.0.0.0 0.0.0.0 203.0.113.1, end. Then on PC2: sudo tcpdump -i eth0 -nn -v -w fixed.pcap icmp &, ping -c 3 8.8.8.8, kill %1.
 ```
 
 ```check
 # why: PC2 should get replies from 8.8.8.8
-cap PC2 eth0 | grep -q '8.8.8.8 → 192.168.1.20 .*Echo (ping) reply'
+on PC2 'tcpdump -nn -r fixed.pcap' | grep -q '8.8.8.8 > 192.168.1.20: ICMP echo reply'
 ```
 
 ```solution
 netsim exec R2 "configure terminal" "no ip route 0.0.0.0 0.0.0.0 10.0.12.1" "ip route 0.0.0.0 0.0.0.0 203.0.113.1" "end"
-netsim exec PC2 "ping -c 3 8.8.8.8"
+netsim exec PC2 "sudo tcpdump -i eth0 -nn -v -w fixed.pcap icmp &" "ping -c 3 8.8.8.8" "kill %1"
 ```

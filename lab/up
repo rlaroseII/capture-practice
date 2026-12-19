@@ -25,8 +25,8 @@ if ! command -v netsim >/dev/null 2>&1; then
 fi
 echo "netsim: $(command -v netsim)"
 netsim start "$here/labs/basics.lab"
-if ! netsim capture help 2>&1 | grep -q -- '-f FILTER'; then
-    echo "lab/up: this netsim is too old for this course (no capture filters):" >&2
+if ! netsim capture help 2>&1 | grep -q -- 'PC:FILE'; then
+    echo "lab/up: this netsim is too old for this course (no tcpdump on its PCs):" >&2
     src=${NETSIM_SRC:-$HOME/.local/src/netsim}
     echo "  cd $src && git pull && make && make install PREFIX=\$HOME/.local && netsim stop" >&2
     echo "  (or remove $(command -v netsim) and run lab/up again: it builds the latest)" >&2

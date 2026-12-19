@@ -8,11 +8,11 @@ diagram: lab/diagram
 ---
 # Packet capture practice
 
-Reading the wire to find out what is wrong: captures on a lab of routers,
-switches, PCs and a server simulated on this computer by **netsim**. No
-virtual machines and no root: netsim captures on any port, keeps what
-tcpdump's filters keep, shows it as Wireshark's tshark does, and saves
-`.pcap` files Wireshark opens.
+Reading the wire to find out what is wrong, with the tools you would use
+on a real network: **tcpdump** and **tshark** on a Linux machine, and
+**Embedded Packet Capture** on a Cisco router. The routers, switches, PCs
+and server are simulated on this computer by **netsim**, and take the same
+commands: no virtual machines, and no root on your own computer.
 
 Two lessons on capturing, then seven faults a capture finds: a client
 with no DHCP address, names that do not resolve, replies that never come
@@ -33,18 +33,22 @@ captures again to see it work.
 - Each lesson loads its lab: the devices, the cables, what is configured,
   and what is broken. The drawing in the lesson is that lab; `M` draws it
   live.
-- `$` opens **the lab's shell** beside the notes, in this folder: captures
-  start there (`netsim capture start PC1 eth0`), and so do commands on the
-  devices (`netsim exec PC1 "ping 10.2.2.100"`). `netsim console R1` gives
-  a device's own prompt, to configure it (`Ctrl-]` comes back).
+- `$` opens **the lab's shell** beside the notes, in this folder. From
+  there `netsim console PC2` logs you in to a Linux machine, as ssh would
+  (`sudo tcpdump ...`, `kill %1`, `tcpdump -r`), and `netsim console R1`
+  to a router (`enable`, `monitor capture ...`). `Ctrl-]` logs out and
+  comes back. `netsim exec PC1 "ipconfig /renew"` runs one command on a
+  device without logging in.
 - The box says the task and how to check it yourself. The lesson's note,
   beside it, explains what to look for on the wire.
-- Each step is checked every few seconds, on the captures and the
+- Each step is checked every few seconds, on the capture files and the
   devices. Do it, and the box moves on. `h` gives a hint, then the
   solution.
-- `netsim capture save captures/NAME.pcap` keeps a capture as a file;
-  Wireshark, `tshark -r` and `termshark -r` open it.
+- `netsim capture save captures/NAME.pcap PC2:NAME.pcap` copies a capture
+  file off a lab machine (what `scp` would do); Wireshark, `tshark -r` and
+  `termshark -r` open it.
 
-> On your own network the same commands are tcpdump's and Wireshark's,
-> and in cnotes `:capture` (`:help capture` has a filter for each of these
-> faults). Only capture on networks you look after.
+> On your own network the commands are the same: tcpdump and tshark on
+> your machines, EPC on your routers, and in cnotes `:capture` (`:help
+> capture` has a filter for each of these faults). Only capture on
+> networks you look after.

@@ -1,28 +1,25 @@
 ---
 title: Capture filters and display filters
 section: Capturing
-learn: tcpdump's capture filters (host, port, net, and/or/not, TCP flags) that decide what is kept, and Wireshark's display filters that decide what is shown
+learn: tcpdump's capture filters (host, port, not, TCP flags) that decide what is kept, Wireshark's display filters (tshark -Y) that decide what is shown, and Embedded Packet Capture on a Cisco router
 lab: basics
 host: LAB
 ---
 # Capture filters and display filters
 
-There are two kinds of filter, and they look alike but are different
+There are two kinds of filter. They look alike, but they are different
 languages:
 
 - A **capture filter** decides what is kept at all. It is tcpdump's
-  (pcap-filter): `port 53`, `host 10.2.2.100`, `not arp`. What it leaves
-  out is gone. `netsim capture start ... -f "port 53"`, `tcpdump -i eth0
-  port 53`, cnotes's `:capture --filter "port 53"`, and Wireshark's
-  "Capture filter" box all take it.
-- A **display filter** decides what is shown from what was kept. It is
-  Wireshark's: `dns`, `ip.addr == 10.2.2.100`, `tcp.port == 443`. `netsim
-  capture show -Y dns`, `tshark -r x.pcap -Y dns`, and Wireshark's filter
-  bar take it.
+  (pcap-filter), the words after tcpdump's options: `port 53`, `host
+  10.2.2.100`, `not arp`. What it leaves out is gone.
+- A **display filter** decides what is shown of what was kept. It is
+  Wireshark's: `dns`, `ip.addr == 10.2.2.100`. `tshark -r FILE -Y`,
+  Wireshark's filter bar and a Cisco capture's `display-filter` take it.
 
-> On a busy network you filter at capture time, or the file is too big to
-> read; when you do not know yet what you are looking for, you capture
-> everything and filter the display.
+> On a busy network you filter when you capture, or the file is too big
+> to read; when you do not know yet what you are looking for, you capture
+> everything and filter when you read.
 
 ```
               +----+Gi0/0          Gi0/0+----+
@@ -66,93 +63,105 @@ languages:
 >
 > In a capture filter, `and` and `or` have the same precedence and run
 > left to right: use parentheses (`host 10.2.2.100 and (port 80 or port
-> 443)`). `host A or B` means `host A or host B`.
+> 443)`). `host A or B` means `host A or host B`. Put a filter with
+> brackets or parentheses in single quotes, so the shell leaves it alone.
 
 ## Keep only DNS
-Start a capture on PC2's eth0 that keeps only DNS (port 53). Then on PC2 run `dig www.example.com` and `ping -c 2 10.2.2.100`. Check it yourself: `netsim capture show` has the DNS question and its answer, and no ICMP at all.
+On PC2 (`netsim console PC2`): `sudo tcpdump -i eth0 -nn -w dns.pcap port 53 &`, then `dig www.example.com` and `ping -c 2 10.2.2.100`, then `kill %1`. Check it yourself: `tcpdump -nn -r dns.pcap` has the question and its answer, and no ICMP at all.
 
-> PC2 is Linux: `netsim exec PC2 "dig www.example.com"`. The answer has
-> two records: www.example.com is an alias (CNAME) for web.example.com,
-> whose address (A) is 10.2.2.100. The pings went out, but the filter
-> never kept them.
+> `12345+ A? www.example.com. (33)` is the question: its ID, `+` for
+> "recursion wanted", the type (`A?`, an IPv4 address) and the name.
+> `12345* 2/0/0 CNAME web.example.com., A 10.2.2.100` is the answer with
+> the same ID: `*` authoritative, 2 answers, 0 authority, 0 additional.
+> www.example.com is an alias (CNAME) for web.example.com, whose address
+> is 10.2.2.100. The pings went out; the filter never kept them.
 
 ```hint
-netsim capture start PC2 eth0 -f "port 53", then netsim exec PC2 "dig www.example.com" "ping -c 2 10.2.2.100".
+On PC2: sudo tcpdump -i eth0 -nn -w dns.pcap port 53 &, dig www.example.com, ping -c 2 10.2.2.100, kill %1.
 ```
 
 ```check
-# why: PC2's capture should hold DNS's answer and no ICMP
-o=$(cap PC2 eth0); echo "$o" | grep -q 'Standard query response' && ! echo "$o" | grep -q ICMP
+# why: PC2's dns.pcap should hold DNS's answer and no ICMP (stop the capture with kill %1 first)
+o=$(on PC2 'tcpdump -nn -r dns.pcap'); echo "$o" | grep -q '10.2.2.100.53 > .* 2/0/0 CNAME' && ! echo "$o" | grep -q ICMP
 ```
 
 ```solution
-netsim capture start PC2 eth0 -f "port 53"
-netsim exec PC2 "dig www.example.com" "ping -c 2 10.2.2.100"
-```
-
-## One server, without DNS
-Start PC2's capture again, keeping what goes to or from 10.2.2.100 except DNS. On PC2, `curl http://www.example.com/`. Check it yourself: the capture has the TCP handshake and the HTTP request and response, and no DNS (curl looked the name up, but the filter left it out).
-
-> Starting a capture on a port that has one replaces it. `host 10.2.2.100
-> and not port 53` keeps both directions of everything with SRV1. The
-> web request is **TCP**: the three-way handshake (SYN, SYN-ACK, ACK),
-> `GET / HTTP/1.1`, the `200 OK`, and FIN from both sides to close.
-
-```hint
-netsim capture start PC2 eth0 -f "host 10.2.2.100 and not port 53", then netsim exec PC2 "curl http://www.example.com/".
-```
-
-```check
-# why: the capture should hold HTTP with SRV1 and no DNS
-o=$(cap PC2 eth0); echo "$o" | grep -q 'GET / HTTP' && ! echo "$o" | grep -q DNS
-```
-
-```solution
-netsim capture start PC2 eth0 -f "host 10.2.2.100 and not port 53"
-netsim exec PC2 "curl http://www.example.com/"
+netsim exec PC2 "sudo tcpdump -i eth0 -nn -w dns.pcap port 53 &" "dig www.example.com" "ping -c 2 10.2.2.100" "kill %1"
 ```
 
 ## Everything, filtered when you read it
-Capture everything on PC2 (no `-f`), and on PC2 run `dig www.example.com`, `ping -c 2 10.2.2.100` and `curl http://www.example.com/`. Then read it three ways: `netsim capture show -Y dns`, `-Y icmp`, `-Y "tcp.port==80"`. Check it yourself: each shows only its own kind.
+Capture everything this time: `sudo tcpdump -i eth0 -nn -w all.pcap &`, then `dig www.example.com`, `ping -c 2 10.2.2.100`, `curl http://www.example.com/`, and `kill %1`. Read it three ways: `tshark -r all.pcap -Y dns`, `-Y icmp`, `-Y "tcp.port == 80"`. Check it yourself: each shows only its own kind.
 
-> Nothing was lost this time, so any question can still be asked of the
-> capture afterwards: `-Y "ip.addr==10.2.2.100 && !dns"`, `-Y
-> "tcp.flags.syn==1"`, `-Y arp`. The same filters go in Wireshark's bar,
-> and after `tshark -r FILE -Y`.
+> Nothing was lost, so any question can still be asked of the file:
+> `-Y "ip.addr == 10.2.2.100 && !dns"`, `-Y "tcp.flags.syn == 1"`, `-Y
+> "dns.flags.response == 1"`. The same filters go in Wireshark's bar.
+>
+> The web request is **TCP**: the three-way handshake (SYN, SYN-ACK,
+> ACK), `GET / HTTP/1.1`, the `200 OK`, and a FIN from each side to
+> close. tcpdump writes the flags as letters: `[S]`, `[S.]`, `[.]`,
+> `[P.]`, `[F.]`, where `.` is ACK and `P` push (data).
 
 ```hint
-netsim capture start PC2 eth0, then netsim exec PC2 "dig www.example.com" "ping -c 2 10.2.2.100" "curl http://www.example.com/".
+On PC2: sudo tcpdump -i eth0 -nn -w all.pcap &, dig www.example.com, ping -c 2 10.2.2.100, curl http://www.example.com/, kill %1. Then tshark -r all.pcap -Y dns.
 ```
 
 ```check
-# why: PC2's capture should be unfiltered and hold DNS, ICMP and HTTP
-caps | grep '^PC2 eth0 ' | grep -qv 'filter:' && o=$(cap PC2 eth0) && echo "$o" | grep -q DNS && echo "$o" | grep -q ICMP && echo "$o" | grep -q HTTP
+# why: PC2's all.pcap should hold DNS, ICMP and HTTP
+o=$(on PC2 'tshark -r all.pcap'); echo "$o" | grep -q ' DNS ' && echo "$o" | grep -q ' ICMP ' && echo "$o" | grep -q 'GET / HTTP/1.1'
 ```
 
 ```solution
-netsim capture start PC2 eth0
-netsim exec PC2 "dig www.example.com" "ping -c 2 10.2.2.100" "curl http://www.example.com/"
+netsim exec PC2 "sudo tcpdump -i eth0 -nn -w all.pcap &" "dig www.example.com" "ping -c 2 10.2.2.100" "curl http://www.example.com/" "kill %1"
 ```
 
 ## Only connection attempts
-Keep only TCP's first segments, SYNs without ACK: `-f "tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn"`. On PC2, `curl http://10.2.2.100/` and `curl http://10.2.2.100:8080/`. Check it yourself: two `[SYN]` lines, one to port 80 and one to 8080, and no SYN-ACK, no HTTP.
+Keep only TCP's first segments, SYN without ACK: `sudo tcpdump -i eth0 -nn -w syns.pcap 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn' &`. Then `curl http://10.2.2.100/`, `curl http://10.2.2.100:8080/`, and `kill %1`. Check it yourself: `tcpdump -nn -r syns.pcap` has `Flags [S]` to port 80 and to 8080, and no `[S.]`.
 
 > `tcp[tcpflags]` is the byte of TCP's flags; `& (tcp-syn|tcp-ack)` keeps
 > the SYN and ACK bits; `== tcp-syn` means SYN set and ACK not. On a real
-> network this shows every new connection and nothing else: who is
-> connecting where, a scan, a host retrying a server that never answers.
-> (`tcp[tcpflags] & tcp-rst != 0` keeps the resets: lesson 6.)
+> network this shows every new connection and nothing else: who connects
+> where, a scan, a host retrying a server that never answers. (`tcp[tcpflags]
+> & tcp-rst != 0` keeps the resets: lesson 6.)
 
 ```hint
-netsim capture start PC2 eth0 -f "tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn"
+On PC2: sudo tcpdump -i eth0 -nn -w syns.pcap 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn' &
 ```
 
 ```check
-# why: the capture should hold SYNs to ports 80 and 8080 and nothing else
-o=$(cap PC2 eth0); echo "$o" | grep -q '→ 80 \[SYN\]' && echo "$o" | grep -q '→ 8080 \[SYN\]' && ! echo "$o" | grep -q 'SYN, ACK\|HTTP'
+# why: PC2's syns.pcap should hold SYNs to ports 80 and 8080 and nothing else
+o=$(on PC2 'tcpdump -nn -r syns.pcap'); echo "$o" | grep -q '10.2.2.100.80: Flags \[S\]' && echo "$o" | grep -q '10.2.2.100.8080: Flags \[S\]' && ! echo "$o" | grep -q 'Flags \[S\.\]\|HTTP'
 ```
 
 ```solution
-netsim capture start PC2 eth0 -f "tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn"
-netsim exec PC2 "curl http://10.2.2.100/" "curl http://10.2.2.100:8080/"
+netsim exec PC2 "sudo tcpdump -i eth0 -nn -w syns.pcap 'tcp[tcpflags] & (tcp-syn|tcp-ack) == tcp-syn' &" "curl http://10.2.2.100/" "curl http://10.2.2.100:8080/" "kill %1"
+```
+
+## On a router: Embedded Packet Capture
+Log out of PC2 and capture on R1's LAN side: `netsim console R1`, `enable`, then `monitor capture CAP interface g0/1 both`, `monitor capture CAP match any`, `monitor capture CAP start`. From the lab's shell, `netsim exec PC2 "ping -c 2 10.2.2.100"`; back on R1, `show monitor capture CAP buffer brief`. Check it yourself: `show monitor capture CAP buffer display-filter "icmp"` has the echo replies.
+
+> **Embedded Packet Capture** (EPC) is IOS-XE's own capture (ISR 4000,
+> Catalyst 8000 and 9000), in privileged EXEC, not configuration mode.
+> `match any` is its capture filter; `buffer brief`, `detailed` and
+> `dump` read it, and `display-filter` takes Wireshark's filters. `monitor
+> capture CAP stop`, then `monitor capture CAP export flash:cap.pcap`,
+> writes the file to copy off (`copy flash:cap.pcap scp:`).
+>
+> An older switch (a 2960) has no EPC: there the same job is a **SPAN**
+> session, a copy of a port's frames sent to another port with a laptop
+> running tcpdump on it (`monitor session 1 source interface Gi0/1 both`,
+> `monitor session 1 destination interface Fa0/24`). netsim has no SPAN;
+> its host's `netsim capture` (lesson 7) stands in for that laptop.
+
+```hint
+netsim console R1, enable, monitor capture CAP interface g0/1 both, monitor capture CAP match any, monitor capture CAP start. Then in the lab's shell: netsim exec PC2 "ping -c 2 10.2.2.100".
+```
+
+```check
+# why: R1's capture point CAP should hold the echo replies
+on R1 'show monitor capture CAP buffer display-filter "icmp"' | grep -q 'Echo (ping) reply'
+```
+
+```solution
+netsim exec R1 "monitor capture CAP interface GigabitEthernet0/1 both" "monitor capture CAP match any" "monitor capture CAP start"
+netsim exec PC2 "ping -c 2 10.2.2.100"
 ```

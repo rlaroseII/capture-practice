@@ -1,10 +1,10 @@
 ---
 exam: Reading the wire
-count: 16
-minutes: 20
+count: 19
+minutes: 24
 pass: 75
 ---
-Capture and display filters, tcpdump's options, and what each fault looks like in a capture.
+Capture and display filters, tcpdump's options and its workflow, Embedded Packet Capture, and what each fault looks like in a capture.
 
 ## Which filter decides what a capture keeps at all?
 - [x] A capture filter, such as tcpdump's `port 53`
@@ -150,3 +150,34 @@ Capture and display filters, tcpdump's options, and what each fault looks like i
 
 > Each crossing costs one TTL; at zero the router sends ICMP time
 > exceeded (type 11). Traceroute shows the two routers taking turns.
+
+## You start `sudo tcpdump -i eth0 -w web.pcap port 80 &` and run curl. `tcpdump -r web.pcap` shows nothing. What is the likely reason?
+- [x] tcpdump is still running and has not written its buffer yet: stop it (`kill %1`) first
+- [ ] `-w` writes only summaries, so `-r` cannot read them
+- [ ] Reading a capture file needs `sudo`
+- [ ] A capture filter cannot be used with `-w`
+
+> tcpdump writes to a file in blocks. Until it stops (or a block fills),
+> the file can hold only its header. `kill %1` ends the job and flushes
+> it; reading a file needs no root.
+
+## What does `-nn` do in `tcpdump -nn`?
+- [x] Prints addresses and ports as numbers, looking up neither host names nor service names
+- [ ] Captures from no network card, only from a file
+- [ ] Keeps no packets, only counts them
+- [ ] Turns off promiscuous mode
+
+> `-n` stops host name lookups; `-nn` stops port names too (`53`, not
+> `domain`). It is faster, and the lookups make DNS traffic of their own.
+
+## On an IOS-XE router, which commands capture what crosses Gi0/1?
+- [x] `monitor capture CAP interface g0/1 both`, `monitor capture CAP match any`, `monitor capture CAP start`
+- [ ] `debug ip packet detail` on Gi0/1
+- [ ] `monitor session 1 source interface g0/1`, then `show monitor session 1 buffer`
+- [ ] `ip traffic-export apply CAP` on Gi0/1, then `show capture`
+
+> Embedded Packet Capture: a capture point on the interface, a match (its
+> capture filter), start; `show monitor capture CAP buffer brief` reads it
+> and `monitor capture CAP export flash:cap.pcap` saves it. A `monitor
+> session` is SPAN: it copies frames to another port and keeps nothing
+> itself.

@@ -24,12 +24,13 @@ case "$what" in
             cd "$here" || exit 2
             printf '%s\n' "The lab's shell, in $here" \
                 "" \
-                "  netsim capture start PC1 eth0" \
-                "      capture on a port (-f \"port 53\": keep only that)" \
-                "  netsim exec PC1 \"ping 10.2.2.100\"" \
-                "      a command on a device (netsim console PC1: its prompt)" \
-                "  netsim capture show       read it (-V, -Y dns)" \
-                "  netsim capture save captures/x.pcap" \
+                "  netsim console PC2      log in to PC2 (Ctrl-] logs out), then:" \
+                "      sudo tcpdump -i eth0 -nn -w x.pcap port 53 &" \
+                "      dig www.example.com; kill %1; tcpdump -nn -r x.pcap" \
+                "  netsim console R1       a router: enable, monitor capture ..." \
+                "  netsim exec PC1 \"ipconfig /renew\"   a command on a device" \
+                "  netsim capture save captures/x.pcap PC2:x.pcap   copy a file off" \
+                "  netsim capture start SW1 Gi0/1   a tap on a port (show, save)" \
                 "" \
                 "exit (or Ctrl-D) closes this shell."
             exec "${SHELL:-/bin/sh}" -i

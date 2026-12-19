@@ -1,7 +1,9 @@
 # capture-practice
 
 Packet capture practice, as a [cnotes](https://github.com/rlaroseII/cnotes)
-course: capturing, filtering and reading the wire to find faults, on routers,
+course: capturing, filtering and reading the wire to find faults, with the
+commands a real network takes (`sudo tcpdump -w ... &`, `kill %1`,
+`tcpdump -r`, `tshark -r -Y`, and IOS-XE's `monitor capture`), on routers,
 switches, PCs and a server simulated by
 [netsim](https://github.com/rlaroseII/netsim). No VMs, no images, no root.
 
@@ -12,28 +14,33 @@ cnotes course .
 
 Nine lessons:
 
-1. Your first capture: a capture on a port, ARP and a ping, TTL, the
-   timers' frames, saving a `.pcap`.
-2. Capture filters (tcpdump's: `host`, `port`, `not`, `tcp[tcpflags]`) and
-   display filters (Wireshark's: `dns`, `ip.addr ==`).
-3. No address from DHCP: a Discover with no Offer, a second capture to see
-   where it stops, the relay.
-4. Names that do not resolve: a question nobody answers against "no such
-   name", asking a server by hand.
-5. Replies that never come back: a capture at each end, the return route.
-6. Refused, filtered, or silence: a reset, ICMP administratively
-   prohibited, and SYNs retried into the void.
-7. VLAN tags on a trunk: 802.1Q tags, a VLAN missing from the allowed list.
-8. Two DHCP servers: a rogue's Offer, and DHCP snooping.
-9. A routing loop: time exceeded, the same packet going round.
+1. Your first capture: tcpdump in the background to a file, `kill %1`,
+   reading it (`-nn`, `-v`, `-e`), cutting it down, copying it off.
+2. Capture filters (tcpdump's: `host`, `port`, `not`, `tcp[tcpflags]`),
+   display filters (Wireshark's, with `tshark -r -Y`), and Embedded Packet
+   Capture on a router.
+3. No address from DHCP: EPC on both sides of a router, a Discover with no
+   Offer, the relay.
+4. Names that do not resolve: a question nobody answers against
+   `NXDomain`, where Linux really asks (resolvectl), asking a server by
+   hand.
+5. Replies that never come back: tcpdump at the sender, EPC near the
+   receiver, the return route.
+6. Refused, filtered, or silence: `Flags [R.]`, ICMP admin prohibited, and
+   SYNs retried into the void.
+7. VLAN tags on a trunk: a tap (where SPAN would be) sees the tags, the PC
+   never does; a VLAN missing from the allowed list.
+8. Two DHCP servers: a rogue's Offer in `tcpdump -v`, and DHCP snooping.
+9. A routing loop: time exceeded, the same packet going round a link.
 
 `questions/` has a quiz (`cnotes course . --quiz`): filters, what each
 fault looks like, and tcpdump's options.
 
 Each lesson loads its lab (`labs/*.lab`) and checks every step on the
-captures and devices. `$` opens the lab's shell, where `netsim capture`
-runs. Captures you save go in `captures/` (git leaves them out).
+capture files and devices. `$` opens the lab's shell; `netsim console PC2`
+there logs in to a Linux machine, `netsim console R1` to a router. Captures
+you copy off (`netsim capture save captures/x.pcap PC2:x.pcap`) go in
+`captures/` (git leaves them out).
 
 `cnotes course . --verify` runs each step's solution and checks it passes.
-It needs netsim 2026-12-18 or later (capture filters, `no ip
-unreachables`, every DHCP server offering).
+It needs netsim 2026-12-19 or later (tcpdump and tshark on its PCs).
